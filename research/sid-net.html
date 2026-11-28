@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SID-Net: Satellite Image Dehaze Network Using Vision Transformers</title>
+<meta name="description" content="SID-Net: a satellite image dehazing network that integrates a modified vision transformer block into a CNN. IEEE InGARSS 2024.">
+<script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121212'/%3E%3Ctext x='32' y='42' font-family='system-ui,sans-serif' font-size='28' font-weight='700' text-anchor='middle' fill='%233ddc84'%3EAS%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Noto+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="../assets/css/project.css">
+</head>
+<body>
+
+<nav id="toc" aria-label="Sections">
+  <a href="#abstract">Abstract</a>
+  <a href="#introduction">Introduction</a>
+  <a href="#dataset">Dataset</a>
+  <a href="#network">Network</a>
+  <a href="#training">Training</a>
+  <a href="#results">Results</a>
+  <a href="#ablations">Ablations</a>
+  <a href="#conclusion">Conclusion</a>
+  <a href="#bibtex">BibTeX</a>
+</nav>
+
+<div class="topbar">
+  <a class="home-link" href="../index.html#research">← Home</a>
+  <button class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light theme" title="Switch theme">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</div>
+
+<header class="paper-head">
+  <h1>SID‑Net: Satellite Image Dehaze Network Using Vision Transformers</h1>
+  <p class="authors">
+    <span><a href="../index.html">Aarjav Satia</a><sup>1*</sup></span>
+    <span>Sunita Arya<sup>2</sup></span>
+    <span>S. Manthira Moorthi<sup>2</sup></span>
+  </p>
+  <p class="affil"><span><sup>1</sup>Pandit Deendayal Energy University, Gandhinagar</span><span><sup>2</sup>Space Applications Centre, ISRO, Ahmedabad</span></p>
+  <p class="venue">IEEE InGARSS 2024</p>
+  <p class="footnote">*Work done during an internship at the Space Applications Centre</p>
+  <div class="buttons">
+    <a class="button" href="https://doi.org/10.1109/INGARSS61818.2024.10983999" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Paper (IEEE Xplore)</a>
+  </div>
+</header>
+
+<section class="section tight" id="overview">
+  <figure class="figure">
+    <img class="plate padded zoom" src="../assets/img/sid-net/fig1-architecture.png" alt="SID-Net architecture: six convolution blocks alternating with five attention blocks, joined by dense residual concatenations, with insets for the convolution block and the transformer encoder">
+    <figcaption>Architecture of the proposed dehazing model. Convolutional layers are applied for initial feature extraction and dense residual concatenations are used for feature retention. Attention modules (having \(L\) encoder blocks) are added to increase the weight of certain areas of the image, which is crucial when dehazing an image with very thick fog.</figcaption>
+  </figure>
+</section>
+
+<section class="section" id="abstract">
+  <h2 class="big">Abstract</h2>
+  <div class="prose abstract">
+    <p>Image dehazing is a low-level vision task which aims to generate latent haze-free images given their corresponding hazy counterparts. Past few years have seen Convolutional Neural Network (CNN) based methods dominate both low-level as well as high-level computer vision tasks. However, Vision Transformers (ViT), with their self-attention mechanism designed for images have recently made a breakthrough in high-level and low-level vision tasks. CNN and Transformer based networks have been proved to be really efficient in performing image dehazing given that certain adjustments and changes are made to their architectures. In this work, we propose Satellite Image Dehaze Network (SID-Net) using CNN and Vision Transformer which integrates a modified ViT block in our CNN based network to dehaze the satellite images. SateHaze1k dataset is used to conduct all the experiments. Our study includes the comparison of the performance of our proposed model with state-of-the-art CNN based dehazing models. The proposed model achieves Peak Signal-To-Noise Ratio (PSNR) score of 20.5695 and Structural Similarity Index Measurement (SSIM) of 0.8642 on thickly hazed images. In future, we would also like use corresponding SAR (Synthetic Aperture Radar) data as condition to the optical data to improve the performance of our proposed model.</p>
+  </div>
+</section>
+
+<section class="section alt" id="introduction">
+  <p class="kicker">Introduction</p>
+  <h2>Haze degrades optical remote sensing data</h2>
+  <div class="prose">
+    <p>Remote sensing data was traditionally used for military purposes, but with advances in technology its quantity and quality have increased greatly, which makes it applicable to fields such as crop yield analysis, weather prediction, urban heat island analysis, monitoring and predicting wildfires, and glacier monitoring.</p>
+    <p>Despite these applications, remote sensing data in the optical band is susceptible to weather, light and atmospheric conditions. Haze, formed by suspended particles such as smoke, fog, tiny water droplets, aerosols and dust, causes severe degradation that reduces the visibility and contrast of distant objects in satellite optical images. Hence there is a need for algorithms that can remove atmospheric effects from the data and dehaze it, allowing for its further application.</p>
+    <p>Methods proposed for this problem range from physics-based algorithms to machine-learning approaches. Dark Channel Prior (DCP) and Colour Attenuation Prior (CAP) are popular physics-based algorithms that work by finding a transmission map for haze-level estimation. More recently, deep-learning methods have gained traction, as they avoid the traditional methods' heavy reliance on specialised handcrafted solutions for specific scenarios and help generalisation. CNN-based models such as AOD-Net, DehazeNet and FFA-Net are end-to-end networks for dehazing, and GAN-based and transformer-based architectures have also been proposed.</p>
+    <h3>Contributions</h3>
+    <ul>
+      <li>We propose a transformer-based architecture that uses a CNN to construct an end-to-end network, taking hazy RGB images as input and producing dehazed RGB images.</li>
+      <li>We implement the model and compare its performance with CNN-based state-of-the-art dehazing models.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="dataset">
+  <p class="kicker">Methodology</p>
+  <h2>Dataset: SateHaze1k</h2>
+  <div class="prose">
+    <p>The SateHaze1k dataset contains 1,200 pairs of haze-free and hazy RGB images with their SAR counterparts. Haze levels are divided into three subcategories, thin, moderate and thick fog, to cover low to high percentages of haze in the data. We train the model only on the RGB images and do not consider their SAR counterparts. The training, validation and test folds are approximately 80%, 10% and 10% of the total data.</p>
+    <p>The dataset originally consists of \(512\times512\) images, which are divided into four non-overlapping patches of \(256\times256\) each. This gives 3,840 RGB images for training and 480 images each for testing and validation. The data is then normalised to the range −1 to 1.</p>
+  </div>
+  <figure class="figure small">
+    <div class="compare">
+      <div class="layer"><img src="../assets/img/sid-net/satehaze1k-thick-360-clear.jpg" alt="Clear reference satellite image of a town from SateHaze1k"></div>
+      <div class="layer top"><img src="../assets/img/sid-net/satehaze1k-thick-360-hazy.jpg" alt="The same satellite image under thick haze"></div>
+      <div class="divider"></div><div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <span class="tag l">hazy</span><span class="tag r">haze-free</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Reveal hazy image versus haze-free image">
+    </div>
+    <figcaption>A \(512\times512\) pair from the thick-haze subset of SateHaze1k: the hazy image and its haze-free counterpart. Drag to compare.</figcaption>
+  </figure>
+</section>
+
+<section class="section alt" id="network">
+  <p class="kicker">Proposed network</p>
+  <h2>A ViT attention block inside a densely connected CNN</h2>
+  <div class="prose">
+    <p>The model uses a modified version of the vision transformer as its attention unit, which adds global attention to the images. CNN layers with their residual concatenations introduce image-specific inductive bias and help retain the initially extracted features even in the deeper layers. The final reconstruction of the image uses the reconstruction formula described in AOD-Net.</p>
+
+    <h3>Attention block</h3>
+    <p>The attention block takes its inspiration from ViT. The input feature map is first divided into patches of \(P\times P\), which are flattened into a one-dimensional sequence of tokens (patch embedding). Given the input feature map \(X_0\in\mathbb{R}^{H\times W\times C}\), the tokens after patch embedding are \(X_t\in\mathbb{R}^{N\times(P^2\cdot C)}\), where \(H\), \(W\) and \(C\) are height, width and channels and \(N=HW/P^2\) is the number of tokens. A class token is added, the tokens are linearly projected to a size of \(D\) by an MLP layer, and positional embeddings are added to give the model positional awareness of each patch.</p>
+    <p>Each transformer encoder consists of two layer norms (LN), a multi-headed self-attention (MHSA) module and an MLP block, with one LN before each of MHSA and MLP. To protect the model from vanishing gradients, residual connections are used. The processing of the \(n\)-th transformer encoder is</p>
+    <div class="eq">\[T'_{n-1}=\mathrm{MHSA}\big(\mathrm{LN}(T_{n-1})\big)+T_{n-1},\qquad n=1\dots L,\tag{1}\]</div>
+    <div class="eq">\[T_n=\mathrm{MLP}\big(\mathrm{LN}(T'_{n-1})\big)+T'_{n-1},\qquad n=1\dots L,\tag{2}\]</div>
+    <p>where \(L\) is the number of transformer encoders in the attention block. After this step, unlike in the original ViT, the class token is removed and the flattened patches are reshaped into the original patch shapes. These patches are joined together to give a feature map of the same shape as the original input, so the whole block maps a feature map \(x\) to \(y=\mathrm{Attention}(x)\).</p>
+
+    <h3>Residual concatenation and final reconstruction</h3>
+    <p>The model uses residual concatenation in a DenseNet-style manner, merging all the feature maps extracted by the previous convolution layers with the output of the preceding attention block. This gives the feature map self-attention properties and ensures that extracted features are not lost as the model gets deeper. The residual concatenation at the \(n\)-th layer is</p>
+    <div class="eq">\[\text{output}=\operatorname{concat}(x_1,x_2,\dots,x_n,A_n),\tag{3}\]</div>
+    <p>where \(x_1,\dots,x_n\) are the feature maps from the first to the \(n\)-th convolution block and \(A_n\) is the output of the \(n\)-th attention block. The final feature map passes through the same image reconstruction formula as AOD-Net:</p>
+    <div class="eq">\[J(x)=K(x)\,I(x)-K(x)+b,\tag{4}\]</div>
+    <p>where \(J(x)\) is the required haze-free image, \(K(x)\) is the K-estimation module, that is, the feature map obtained from the last convolution, \(I(x)\) is the original image passed to the network and \(b\) is a bias.</p>
+  </div>
+</section>
+
+<section class="section" id="training">
+  <p class="kicker">Experiments</p>
+  <h2>Training details</h2>
+  <div class="prose">
+    <p>All experiments are conducted on a computer with an Intel Xeon E5-2620 v4 CPU, 64 GB of RAM and an NVIDIA Tesla V100 GPU with 32 GB of memory, using Python 3.7.4 and PyTorch. The model is trained for 40 epochs with the AdamW optimizer and an initial learning rate of \(10^{-3}\), decayed after every epoch using cosine annealing. ReLU activation and batch normalisation are used in the convolutional layers, and GELU activation and layer normalisation in the attention unit. MSE loss is used during training.</p>
+  </div>
+</section>
+
+<section class="section alt" id="results">
+  <p class="kicker">Results and discussion</p>
+  <h2>Comparison with DCP, DehazeNet, AOD-Net and FFA-Net</h2>
+  <div class="prose">
+    <p><strong>Quantitative results.</strong> Performance is measured by PSNR and SSIM. The proposed model gives considerable performance enhancements on images with thin, moderate and thick fog. Its PSNR is higher than the next-best method by 3.35 dB on thin haze, 4.06 dB on moderate haze and 1.92 dB on thick haze. This ability to handle the dehazing task better than the CNN-based models can be attributed to its self-attention mechanism and to the feature preservation of its DenseNet-style concatenations.</p>
+  </div>
+
+  <div class="table-block">
+    <div class="table-scroll">
+      <table class="results">
+        <thead>
+          <tr><th rowspan="2">Model</th><th colspan="2">Thin haze</th><th colspan="2">Moderate haze</th><th colspan="2">Thick haze</th><th rowspan="2">Params</th></tr>
+          <tr><th>PSNR</th><th>SSIM</th><th>PSNR</th><th>SSIM</th><th>PSNR</th><th>SSIM</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>DCP</td><td>20.2510</td><td>0.8779</td><td>20.3939</td><td>0.9037</td><td>18.6535</td><td>0.8250</td><td>NA</td></tr>
+          <tr><td>DehazeNet</td><td>19.7529</td><td>0.8950</td><td>18.1450</td><td>0.8552</td><td>14.3321</td><td>0.7064</td><td>10,179</td></tr>
+          <tr><td>AOD-Net</td><td>18.2011</td><td>0.8597</td><td>16.2911</td><td>0.7895</td><td>11.7756</td><td>0.6700</td><td>1,761</td></tr>
+          <tr><td>FFA-Net</td><td>19.0686</td><td>0.8714</td><td>19.3375</td><td>0.8806</td><td>14.9636</td><td>0.6331</td><td>832,825</td></tr>
+          <tr class="ours"><td>SID-Net (ours)</td><td class="best">23.6025</td><td class="best">0.9290</td><td class="best">24.4552</td><td class="best">0.9418</td><td class="best">20.5695</td><td class="best">0.8642</td><td>157,596,845</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption"><b>Dehazing performance</b> by two evaluation metrics, PSNR and SSIM, at three levels of haze on SateHaze1k. Highlighted values are the highest scores.</p>
+  </div>
+
+  <div class="prose">
+    <p><strong>Qualitative results.</strong> We compare the outputs of our model with DCP, AOD-Net and FFA-Net. The proposed model shows a visual enhancement comparable to that of the other models for thin and moderate haze. Where thick haze is present and the other methods fail to completely dehaze the image, our model, with its attention module, removes the haze completely, although it does not keep the exact contrast of the image.</p>
+  </div>
+
+  <figure class="figure small" data-group>
+    <div class="compare">
+      <div class="layer"><div class="crop" data-fig="f2" data-col="4" data-row="2" data-colbind><img alt="Dehazed output"></div></div>
+      <div class="layer top"><div class="crop" data-fig="f2" data-col="0" data-row="2"><img alt="Hazy input"></div></div>
+      <div class="divider"></div><div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <span class="tag l">input</span><span class="tag r" data-labelbind>SID-Net</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Reveal hazy input versus dehazed output">
+    </div>
+    <div class="picker">
+      <span class="label">haze</span>
+      <button data-row="0">Thin</button><button data-row="1">Moderate</button><button data-row="2" aria-selected="true">Thick</button>
+    </div>
+    <div class="picker">
+      <span class="label">right side</span>
+      <button data-col="1" data-label="DCP">DCP</button><button data-col="2" data-label="AOD-Net">AOD-Net</button><button data-col="3" data-label="FFA-Net">FFA-Net</button><button data-col="4" data-label="SID-Net" aria-selected="true">SID-Net</button><button data-col="5" data-label="ground truth">Ground truth</button>
+    </div>
+    <figcaption>The hazy input (left of the handle) against each method's output or the ground truth (right), using the panels of the figure below. Drag to compare.</figcaption>
+  </figure>
+
+  <figure class="figure">
+    <img class="plate padded zoom" src="../assets/img/sid-net/fig2-comparison.jpg" alt="Input, DCP, AOD-Net, FFA-Net, SID-Net and ground truth for thin, moderate and thick haze" loading="lazy">
+    <figcaption>Visual effects of the different methods on the dataset. The first row contains images with thin haze, the second moderate haze and the third thick haze. Columns from left to right: (a) input, (b) DCP, (c) AOD-Net, (d) FFA-Net, (e) SID-Net (ours), (f) ground truth.</figcaption>
+  </figure>
+</section>
+
+<section class="section" id="ablations">
+  <p class="kicker">Ablation study</p>
+  <h2>Number of attention blocks and convolution layers</h2>
+  <div class="prose">
+    <p>Ablations were conducted on the number of attention blocks and on the number of convolution layers in every block. The paper reads the two tables as showing an increase in performance with more attention blocks and convolution layers, establishing the importance of attention units and dense residual concatenations.</p>
+  </div>
+  <div class="tables stack">
+    <div>
+      <div class="table-scroll">
+        <table class="results">
+          <thead>
+            <tr><th rowspan="2">Attention blocks</th><th colspan="2">Thin</th><th colspan="2">Moderate</th><th colspan="2">Thick</th></tr>
+            <tr><th>PSNR</th><th>SSIM</th><th>PSNR</th><th>SSIM</th><th>PSNR</th><th>SSIM</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>3</td><td>20.9044</td><td>0.9055</td><td>21.9082</td><td>0.9128</td><td>14.3383</td><td>0.7513</td></tr>
+            <tr><td>4</td><td>21.6818</td><td>0.9113</td><td>22.3497</td><td>0.9174</td><td>15.1475</td><td>0.7906</td></tr>
+            <tr><td>5</td><td>22.9979</td><td>0.9177</td><td>21.2166</td><td>0.9075</td><td>17.7941</td><td>0.8305</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption"><b>Number of attention blocks.</b></p>
+    </div>
+    <div>
+      <div class="table-scroll">
+        <table class="results">
+          <thead>
+            <tr><th rowspan="2">Conv layers</th><th colspan="2">Thin</th><th colspan="2">Moderate</th><th colspan="2">Thick</th></tr>
+            <tr><th>PSNR</th><th>SSIM</th><th>PSNR</th><th>SSIM</th><th>PSNR</th><th>SSIM</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>2</td><td>22.9979</td><td>0.9177</td><td>21.2166</td><td>0.9075</td><td>17.7941</td><td>0.8305</td></tr>
+            <tr><td>3</td><td>22.0505</td><td>0.9176</td><td>24.4400</td><td>0.9420</td><td>13.8092</td><td>0.7546</td></tr>
+            <tr class="ours"><td>4</td><td>23.6025</td><td>0.9290</td><td>24.4552</td><td>0.9418</td><td>20.5695</td><td>0.8642</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption"><b>Number of convolution layers per block.</b> The shaded row is the final model.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="conclusion">
+  <p class="kicker">Conclusion</p>
+  <h2>High-fidelity dehazing for thin and moderate haze, and a clear margin on thick haze</h2>
+  <div class="prose">
+    <p>We integrated the Vision Transformer architecture as an attention block in a CNN-based image dehazing network to dehaze satellite images, and compared the performance of the proposed model with other state-of-the-art dehazing models. The proposed model performs high-fidelity image dehazing when the haze levels are thin or moderate. For images with thick haze, even though the model does not preserve the exact contrast in some reconstructed images, it still outperforms CNN-based approaches by quite a margin, which can be observed in both the quantitative and qualitative results. This helps to establish the importance of an attention module when the haze is very thick.</p>
+    <p>In future modifications, we would like to test the efficacy of the proposed model on real hazy images of satellite sensor data with different spatial resolutions, and to condition the model on Synthetic Aperture Radar (SAR) data in addition to the optical data.</p>
+  </div>
+</section>
+
+<section class="section" id="bibtex">
+  <div class="bibtex">
+    <h2>BibTeX</h2>
+    <pre><code>@inproceedings{satia2024sidnet,
+  title     = {SID-Net: Satellite Image Dehaze Network Using Vision Transformers},
+  author    = {Satia, Aarjav and Arya, Sunita and Moorthi, S. Manthira},
+  booktitle = {2024 IEEE India Geoscience and Remote Sensing Symposium (InGARSS)},
+  pages     = {1--4},
+  year      = {2024},
+  doi       = {10.1109/InGARSS61818.2024.10983999}
+}</code></pre>
+  </div>
+</section>
+
+<footer class="paper-foot">
+  <p>Figures and tables are from the paper, © 2024 IEEE. The dataset pair is from SateHaze1k (Huang et al., WACV 2020).</p>
+  <p><a href="../index.html#research">← Home</a></p>
+</footer>
+
+<script>
+// Panels of the paper's Figure 2: rows thin / moderate / thick; columns input, DCP, AOD-Net, FFA-Net, SID-Net, ground truth.
+window.FIGS = {
+  f2: { src: "../assets/img/sid-net/fig2-grid.jpg", fw: 1476, xs: [0, 246, 492, 738, 984, 1230], ys: [0, 246, 492], w: 246, h: 246 },
+};
+</script>
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/project.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+</body>
+</html>

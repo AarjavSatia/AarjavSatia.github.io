@@ -1,0 +1,8 @@
+# Local-only files, kept out of the public repository
+.DS_Store
+README.md
+serve.py
+assets/img/profile-source.jpg
+# Images that no page uses
+assets/img/bat/blink.gif
+assets/img/mvcmil/frames.gif

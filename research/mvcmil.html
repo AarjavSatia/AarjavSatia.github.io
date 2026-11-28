@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medical Video Classification as Set Prediction: Moving Beyond Sequence Modeling in Natural Videos</title>
+<meta name="description" content="MVCMIL reformulates medical video classification as set prediction: frame-level representations aggregated with a multi-instance learning architecture.">
+<script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121212'/%3E%3Ctext x='32' y='42' font-family='system-ui,sans-serif' font-size='28' font-weight='700' text-anchor='middle' fill='%233ddc84'%3EAS%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Noto+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="../assets/css/project.css">
+</head>
+<body>
+
+<nav id="toc" aria-label="Sections">
+  <a href="#abstract">Abstract</a>
+  <a href="#introduction">Introduction</a>
+  <a href="#formulation">Formulation</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#datasets">Datasets</a>
+  <a href="#implementation">Implementation</a>
+  <a href="#results">Results</a>
+  <a href="#qualitative">Selected frames</a>
+  <a href="#ablations">Ablations</a>
+  <a href="#conclusion">Conclusion</a>
+</nav>
+
+<div class="topbar">
+  <a class="home-link" href="../index.html#research">← Home</a>
+  <button class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light theme" title="Switch theme">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</div>
+
+<header class="paper-head">
+  <h1>Medical Video Classification as Set Prediction: Moving Beyond Sequence Modeling in Natural Videos</h1>
+  <p class="authors">
+    <span><a href="../index.html">Aarjav Satia</a><sup>*</sup></span>
+    <span>Chetan Madan<sup>*</sup></span>
+    <span><a href="https://www.cse.iitd.ac.in/~chetan/" target="_blank" rel="noopener">Chetan Arora</a></span>
+  </p>
+  <p class="affil"><span>Indian Institute of Technology, Delhi</span></p>
+  <p class="venue">Under review</p>
+  <p class="footnote">*Equal contribution</p>
+</header>
+
+<section class="section tight" id="overview">
+  <figure class="figure">
+    <img class="plate padded zoom" src="../assets/img/mvcmil/fig2-architecture.png" alt="Architecture diagram of the proposed model: self-supervised ViT embeddings, Top-K selection module and attention pooling">
+    <figcaption>Architecture of the proposed model. Frames of a video or 3D volume form a bag of instances. A self-supervised ViT with adapters produces frame embeddings and a reconstruction loss per frame; a Top-K selection module and sparse attention pooling aggregate them into a video-level prediction.</figcaption>
+  </figure>
+</section>
+
+<section class="section" id="abstract">
+  <h2 class="big">Abstract</h2>
+  <div class="prose abstract">
+    <p>Medical video classification has traditionally been approached as frame-wise classification, with video-level predictions obtained by aggregating frame-level outputs. This formulation raises significant concerns among clinicians: ground-truth labels are typically available only at the patient or volume level, whereas frame-level labels—often supplied by radiologists—can introduce human bias and inconsistencies. Recognizing this discrepancy, recent studies have shifted toward end-to-end video classification, frequently adapting large foundation models pretrained on natural videos. However, the central premise of these models—that optical flow provides critical motion cues—is poorly aligned with the medical domain. For example, ultrasound (US) video examinations record 2-D cross-sections of 3-D anatomy, offering little to no reliable optical-flow information. In clinical practice, radiologists depend more on multiple complementary views of an abnormal region than on the temporal continuity between adjacent frames. Building on this key observation, we reformulate medical video classification as a set-prediction rather than a sequence-prediction problem. Our approach extracts frame-level representations and aggregates them using a multi-instance learning–based architecture. This design eliminates the need for contentious frame-level annotations while substantially reducing both computational cost and memory footprint compared with conventional video-classification pipelines. Our approach achieves state-of-the-art performance across multiple benchmarks, surpassing existing methods by 2.3% accuracy on gallbladder cancer classification from US videos (GBUSV), 3.8% AUC on US video-based breast cancer detection (WHBUS), and 4.3% sensitivity on CT-based COVID-19 detection (COVID-CT-MD).</p>
+  </div>
+</section>
+
+<section class="section alt" id="introduction">
+  <p class="kicker">Introduction</p>
+  <h2>Medical videos are sets of views, not sequences</h2>
+  <div class="prose">
+    <p><strong>Medical video or volume classification.</strong> A wide range of medical image-analysis tasks, spanning ultrasound videos, MRI scans and X-ray CT, can be formulated as video or volumetric classification problems. The conventional pipeline assigns supervised labels to individual slices or frames and trains a 2-D neural network accordingly. At inference only a video- or volume-level prediction is required, so patient-level outputs are typically obtained by aggregating frame-wise predictions with operations such as max or average pooling.</p>
+    <p><strong>Problems with the 2-D formulation.</strong> This is computationally efficient but relies on frame- or slice-level annotations, which can be costly to obtain and may introduce bias. In gallbladder cancer detection from ultrasound videos, for instance, asking radiologists to label each frame as malignant or benign can lead to observer bias, since the clinical ground truth is established only at the patient or video level via biopsy. Naive pooling is also often suboptimal, particularly when discriminative cues are subtle or sparsely distributed across the sequence.</p>
+    <p><strong>Current solution strategies.</strong> Recent methods use 3-D neural network architectures that process the entire video or volume as a single input. This circumvents the need for frame-level labels but substantially increases the number of trainable parameters, raising both learning complexity and computational cost. The volumetric aggregation in 3-D models can also obscure subtle, slice-specific cues, a drawback that is particularly pronounced in ultrasound, where critical textures may appear in only a few frames, and 3-D models generally provide limited interpretability.</p>
+    <p><strong>Key insight.</strong> In natural videos, motion arises from camera movement or dynamic objects, so temporal cues such as optical flow are pivotal for tasks like action recognition. In contrast, many medical videos and volumetric scans consist of 2-D cross-sections of 3-D anatomy, where optical-flow information is largely absent or clinically irrelevant (endoscopic and surgical videos are exceptions). Lacking strong temporal order, these data are better regarded as an unordered set of frames than a temporally coherent sequence. We therefore propose employing 2-D neural networks within a multi-instance learning (MIL) framework for medical video and volume classification.</p>
+    <p><strong>Innovation in model architecture.</strong> Conventional MIL pipelines pretrain a network to extract instance embeddings and then aggregate them through non-parametric pooling or a learned attention mechanism. Non-parametric pooling implicitly assumes that all frames contribute equally, which can dilute discriminative signals when many frames are uninformative. Attention-based pooling requires supervised training on the target dataset to learn frame-level importance weights, a challenge when datasets are small or class-imbalanced. We instead leverage a foundation model pretrained with a masked-autoencoding objective and compute frame attention directly from its reconstruction loss within the MIL framework.</p>
+    <h3>Contributions</h3>
+    <ol>
+      <li>We identify the absence of strong temporal cues in many medical video and volume classification tasks and introduce a set-based formulation that applies a 2-D neural network to individual frames within a MIL framework. This design is both computationally efficient and highly accurate.</li>
+      <li>We advance the MIL framework by leveraging foundation-model representations pretrained with a masked-autoencoding objective. Observing that such models reconstruct common, regular features well, we use the reconstruction loss as a proxy for abnormality, assigning higher weights to frames with larger reconstruction errors.</li>
+      <li>We validate the generality of the method across multiple benchmarks, achieving +2.3% accuracy on US video-based gallbladder cancer classification, +4.3% sensitivity on CT-based COVID detection, and +3.8% AUC on US video-based breast cancer detection.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="formulation">
+  <p class="kicker">Methodology</p>
+  <h2>Medical video classification as a multi-instance learning problem</h2>
+  <div class="prose">
+    <p><strong>Multi-instance learning.</strong> We are given a dataset \(D=\{(X_1,Y_1),\dots,(X_n,Y_n)\}\), where each sample \(X=\{x_1,\dots,x_k\}\) is a bag of instances. In a binary classification setting, \(Y\in\{0,1\}\) is the label of a bag, whereas the labels of the individual instances \(\{y_1,\dots,y_k\}\) are unknown:</p>
+    <div class="eq">\[Y=\begin{cases}0, &amp; \text{iff }\sum_{j=1}^{k}y_j=0\\[2pt] 1, &amp; \text{otherwise,}\end{cases}\tag{1}\]</div>
+    <p>which can equivalently be expressed as \(Y=\max_j y_j\). A model in this setting is trained with a conventional classification loss to maximise \(P(Y\mid f(X))\), where \(f(X)\) must be invariant to permutation of the instances:</p>
+    <div class="eq">\[f(X)=g\big(\pi(h(x_1),\dots,h(x_k))\big).\tag{2}\]</div>
+    <p>Here \(h\) and \(g\) are continuous transformations and \(\pi\) is a permutation-invariant operator, typically mean- or max-pooling. MIL methods fall broadly into instance-level classification and embedding aggregation; our work adopts the second paradigm.</p>
+    <p><strong>A video as a bag of frames.</strong> A sample video \(V_i\) is treated as a bag: an unordered set of frame instances \(\{f_j\}\). The label is binary, indicating a benign or malignant diagnosis for the patient, that is, for the entire video. Under the MIL assumption a bag is malignant if any frame within it is malignant, and benign only if all frames are benign. This design has two advantages. First, it eliminates the need for exhaustive frame-level annotation, mitigating observer bias and inter-radiologist variability. Second, with a 2-D network inside the MIL paradigm, the architecture is substantially more memory- and compute-efficient than conventional 3-D video models, and it requires far fewer training samples.</p>
+  </div>
+</section>
+
+<section class="section alt" id="architecture">
+  <p class="kicker">Proposed architecture</p>
+  <h2>Self-supervised features, Top-K selection and sparse attention pooling</h2>
+  <div class="prose">
+    <p>The architecture has two stages: a self-supervised feature extractor, and a classification module that integrates a Top-K selection stage with an attention-based pooling layer.</p>
+    <p><strong>Self-supervised feature extractor.</strong> We employ a parameter-efficient MAE adapter to pre-train the backbone via a pixel-wise reconstruction task. We start from a ViT-B model pre-trained on ImageNet-1K and further train it only on the training split of the target dataset. During pre-training, 75% of the input frames extracted from the videos are randomly masked and an autoencoder is optimised to reconstruct the missing pixels. After convergence the encoder serves as a feature extractor.</p>
+    <p><strong>Top-K selection module.</strong> A multilayer perceptron assigns a single scalar score to each embedding produced by the MAE adapter. We retain the \(K\) frames with the highest scores, \(\Lambda_{\text{top}}\). Independently, we identify another set of \(K\) frames, \(\Lambda_{\text{recon}}\), with the largest reconstruction losses from the MAE adapter: the frames that are hardest to reconstruct and thus most likely to contain abnormalities. The union \(\Lambda_{\text{top}}\cup\Lambda_{\text{recon}}\) is forwarded to the attention-pooling module.</p>
+    <p><strong>Attention pooling.</strong> A transformer encoder with a single self-attention layer, followed by a linear layer that maps the bag representation to a scalar output. The encoder employs sparse self-attention: for the \(j\)-th frame, attention is restricted to the set \(A_j=j\cup\Lambda_{\text{top}}\cup\Lambda_{\text{recon}}\). Each attention head operates as</p>
+    <div class="eq">\[S(X)_j=W_vX_{A_j}\cdot\sigma\!\Big(\big(W_kX_{A_j}\big)^{T}W_qX_j\Big),\tag{3}\]</div>
+    <p>where \(W_q\), \(W_k\) and \(W_v\) are the standard query, key and value projection matrices and \(\sigma(\cdot)\) is the softmax over similarity scores. This design emphasises hard or diagnostically salient frames, and by restricting each query frame to a limited subset it avoids the quadratic cost of full self-attention, enabling efficient processing of long videos.</p>
+    <p><strong>Classification.</strong> Each frame selected by the Top-K module is passed independently through a linear classifier, and the maximum prediction is recorded as \(\mathit{topmax}\). The final score combines it with the attention-pooling output:</p>
+    <div class="eq">\[\text{classification}=(1-s)\cdot\operatorname{sigmoid}(\mathit{topmax})+s\cdot\operatorname{sigmoid}\big(\text{AttentionPooling}(\text{Bag})\big),\tag{4}\]</div>
+    <p>where \(s\) is a learnable parameter.</p>
+  </div>
+</section>
+
+<section class="section" id="datasets">
+  <p class="kicker">Datasets</p>
+  <h2>Three tasks across ultrasound and CT</h2>
+  <div class="prose">
+    <p><strong>Gallbladder Ultrasound Video (GBUSV).</strong> The publicly available GBUSV dataset comprises 91 transabdominal ultrasound scans: 32 benign and 59 malignant cases. Each scan captures the entire gallbladder, including the fundus, body and neck, along with any associated lesions or pathologies. The benign scans contribute 3,549 frames and the malignant scans 18,406 frames, at a resolution of 360×480 pixels. Owing to the dataset's limited size, we adopt five-fold cross-validation and report results averaged across folds.</p>
+    <p><strong>Breast ultrasound videos (WHBUS).</strong> The public WHBUS dataset comprises 184 breast ultrasound videos, 101 benign and 83 malignant, with 13,148 and 14,036 frames respectively.</p>
+    <p><strong>COVID-CT-MD.</strong> Lung CT scans from 305 patients: 169 confirmed COVID-19 positive, 60 with pneumonia and 76 normal. The dataset also provides extensive clinical metadata, none of which is used in our experiments.</p>
+  </div>
+</section>
+
+<section class="section alt" id="implementation">
+  <p class="kicker">Experiments</p>
+  <h2>Implementation details and evaluation metrics</h2>
+  <div class="prose">
+    <p><strong>MAE-adapter pre-training.</strong> We use ImageNet-1K pretrained weights for initialisation and a ViT-Base backbone. For all datasets the videos are divided into individual frames and passed to the MAE adapter for self-supervised representation learning, with a masking ratio of 75% and pixel reconstruction as the pretext task. Training uses the AdamW optimizer with an initial learning rate of 0.001, decayed with a cosine schedule, for 400 epochs.</p>
+    <p><strong>MIL classification.</strong> Once the MAE is pre-trained, its encoder creates feature representations for all frames in a bag, and the attention-pooling and Top-K selection modules are trained on the extracted embeddings for 100 epochs with AdamW and an initial learning rate of 0.02, decayed by cosine annealing. The number of frames selected for sparse attention, \(\lambda\), is 300 for COVID-CT-MD and 250 for GBUSV and WHBUS.</p>
+    <p><strong>Hardware.</strong> All experiments are run in PyTorch on a machine with an Intel Xeon Gold 5218 processor and 8 Nvidia Tesla V100 32GB GPUs.</p>
+    <p><strong>Evaluation metrics.</strong> Accuracy, specificity (true negative rate), sensitivity (true positive rate) and area under the curve (AUC). Sensitivity, specificity and AUC are especially important here, as they reflect the true performance of a method on highly imbalanced medical datasets.</p>
+  </div>
+</section>
+
+<section class="section" id="results">
+  <p class="kicker">Quantitative results</p>
+  <h2>Comparable or better results on all three modalities with about a tenth of the trainable parameters</h2>
+  <div class="prose">
+    <p>We compare our model with image-based, video-based and MIL-based state-of-the-art techniques. The method achieves comparable or better results on all the modalities, demonstrating its generalisability.</p>
+  </div>
+
+  <div class="table-block">
+    <div class="table-scroll">
+      <table class="results">
+        <thead><tr><th>Group</th><th>Method</th><th>Acc.</th><th>Spec.</th><th>Sens.</th></tr></thead>
+        <tbody>
+          <tr><td>Human experts</td><td>Radiologist A</td><td>0.786 ± 0.134</td><td>1.000 ± 0.000</td><td>0.672 ± 0.201</td></tr>
+          <tr><td></td><td>Radiologist B</td><td>0.874 ± 0.088</td><td>1.000 ± 0.000</td><td>0.811 ± 0.126</td></tr>
+          <tr class="sep"><td>Image-based</td><td>ResNet50</td><td>0.711 ± 0.091</td><td>0.822 ± 0.102</td><td>0.672 ± 0.147</td></tr>
+          <tr><td></td><td>InceptionV3</td><td>0.734 ± 0.089</td><td>0.953 ± 0.072</td><td>0.647 ± 0.107</td></tr>
+          <tr><td></td><td>EfficientDet</td><td>0.789 ± 0.084</td><td>0.761 ± 0.099</td><td>0.828 ± 0.061</td></tr>
+          <tr><td></td><td>ViT</td><td>0.796 ± 0.068</td><td>0.751 ± 0.128</td><td>0.820 ± 0.076</td></tr>
+          <tr><td></td><td>DEIT</td><td>0.829 ± 0.034</td><td>0.787 ± 0.154</td><td>0.845 ± 0.058</td></tr>
+          <tr><td></td><td>PVTv2</td><td>0.831 ± 0.041</td><td>0.857 ± 0.167</td><td>0.834 ± 0.068</td></tr>
+          <tr><td></td><td>GBCNet</td><td>0.840 ± 0.105</td><td>0.843 ± 0.204</td><td>0.843 ± 0.072</td></tr>
+          <tr><td></td><td>US-UCL</td><td>0.808 ± 0.127</td><td>0.871 ± 0.217</td><td>0.776 ± 0.109</td></tr>
+          <tr><td></td><td>RadFormer</td><td>0.840 ± 0.105</td><td>0.776 ± 0.162</td><td>0.877 ± 0.088</td></tr>
+          <tr class="sep"><td>Video-based</td><td>Video-Swin</td><td>0.925 ± 0.053</td><td>1.000 ± 0.000</td><td>0.903 ± 0.085</td></tr>
+          <tr><td></td><td>TimeSformer</td><td>0.920 ± 0.058</td><td>0.967 ± 0.067</td><td>0.909 ± 0.058</td></tr>
+          <tr><td></td><td>VidTr</td><td>0.924 ± 0.038</td><td>1.000 ± 0.000</td><td>0.800 ± 0.072</td></tr>
+          <tr><td></td><td>VideoMAEv2</td><td>0.942 ± 0.066</td><td>0.937 ± 0.078</td><td>0.940 ± 0.120</td></tr>
+          <tr><td></td><td>AdaMAE</td><td>0.947 ± 0.053</td><td>0.952 ± 0.066</td><td>0.913 ± 0.116</td></tr>
+          <tr><td></td><td>FocusMAE</td><td>0.964 ± 0.047</td><td>0.910 ± 0.117</td><td>1.000 ± 0.000</td></tr>
+          <tr class="sep"><td>MIL-based</td><td>TransMIL</td><td>0.780 ± 0.035</td><td>0.623 ± 0.187</td><td>0.860 ± 0.113</td></tr>
+          <tr><td></td><td>DSMIL</td><td>0.913 ± 0.074</td><td>0.900 ± 0.223</td><td>0.922 ± 0.224</td></tr>
+          <tr><td></td><td>Snuffy</td><td>0.988 ± 0.002</td><td>1.000 ± 0.000</td><td>0.981 ± 0.036</td></tr>
+          <tr class="ours"><td></td><td>MVCMIL (ours)</td><td>0.988 ± 0.002</td><td>1.000 ± 0.000</td><td>0.981 ± 0.036</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption"><b>Gallbladder cancer from ultrasound video (GBUSV).</b> 5-fold cross-validation (mean ± SD) accuracy, specificity and sensitivity of baselines and MVCMIL. MVCMIL achieves the best accuracy and perfect specificity.</p>
+  </div>
+
+  <div class="tables">
+    <div>
+      <div class="table-scroll">
+        <table class="results">
+          <thead><tr><th>Method</th><th>Acc.</th><th>Spec.</th><th>Sens.</th></tr></thead>
+          <tbody>
+            <tr><td>ResNet50</td><td>0.721</td><td>0.739</td><td>0.711</td></tr>
+            <tr><td>InceptionV3</td><td>0.672</td><td>0.739</td><td>0.632</td></tr>
+            <tr><td>ViT</td><td>0.770</td><td>0.783</td><td>0.763</td></tr>
+            <tr><td>DEIT</td><td>0.770</td><td>0.696</td><td>0.816</td></tr>
+            <tr><td>TimeSformer</td><td>0.700</td><td>0.739</td><td>0.474</td></tr>
+            <tr><td>VideoMAEv2</td><td class="best">0.852</td><td>0.956</td><td>0.789</td></tr>
+            <tr class="sep"><td>TransMIL</td><td>0.721</td><td>0.658</td><td>0.826</td></tr>
+            <tr><td>DSMIL</td><td>0.667</td><td>0.947</td><td>0.182</td></tr>
+            <tr><td>Snuffy</td><td>0.836</td><td class="best">0.974</td><td>0.609</td></tr>
+            <tr class="ours"><td>MVCMIL (ours)</td><td class="best">0.852</td><td>0.842</td><td class="best">0.870</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption"><b>COVID-19 from CT (COVID-CT-MD).</b> Accuracy, specificity and sensitivity.</p>
+    </div>
+    <div>
+      <div class="table-scroll">
+        <table class="results">
+          <thead><tr><th>Method</th><th>AUC</th><th>Acc.</th><th>Spec.</th><th>Sens.</th></tr></thead>
+          <tbody>
+            <tr><td>SlowFast</td><td>0.850</td><td>0.823</td><td>0.850</td><td>0.838</td></tr>
+            <tr><td>R(2+1)D</td><td>0.751</td><td>0.702</td><td>0.821</td><td>0.764</td></tr>
+            <tr><td>TSM</td><td>0.844</td><td>0.822</td><td>0.850</td><td>0.830</td></tr>
+            <tr><td>TimeSformer</td><td>0.868</td><td>0.841</td><td>0.891</td><td>0.846</td></tr>
+            <tr><td>VideoMAE</td><td>0.803</td><td>0.765</td><td class="best">0.900</td><td>0.806</td></tr>
+            <tr><td>MAE-ST</td><td>0.843</td><td>0.824</td><td>0.850</td><td>0.832</td></tr>
+            <tr><td>VideoMamba</td><td>0.857</td><td>0.824</td><td>0.850</td><td>0.831</td></tr>
+            <tr class="sep"><td>TransMIL</td><td>0.635</td><td>0.471</td><td>0.800</td><td>0.649</td></tr>
+            <tr><td>DSMIL</td><td>0.703</td><td>0.706</td><td>0.700</td><td>0.703</td></tr>
+            <tr><td>Snuffy</td><td>0.906</td><td class="best">0.941</td><td>0.750</td><td>0.838</td></tr>
+            <tr class="ours"><td>MVCMIL (ours)</td><td class="best">0.944</td><td class="best">0.941</td><td class="best">0.900</td><td class="best">0.919</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption"><b>Breast cancer from ultrasound video (WHBUS).</b> AUC, accuracy, specificity and sensitivity.</p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <p><strong>Trainable parameters.</strong> Video-based models have more than 82 million trainable parameters. Our approach achieves strong results while requiring only about 10% of that (8.1 million). This has a two-fold advantage: for small medical datasets a smaller model is less susceptible to over-fitting, and a parameter-efficient framework is suitable for deployment in resource-constrained environments and edge devices.</p>
+  </div>
+
+  <figure class="figure narrow">
+    <img class="plate padded zoom" src="../assets/img/mvcmil/fig1-params.png" alt="Accuracy against number of trainable parameters on COVID-CT-MD for MVCMIL and transformer-based classification models" loading="lazy">
+    <figcaption>Model size against accuracy on the COVID-CT-MD dataset for our approach and state-of-the-art transformer-based classification models. Our method delivers comparable performance while using substantially fewer parameters.</figcaption>
+  </figure>
+</section>
+
+<section class="section alt" id="qualitative">
+  <p class="kicker">Qualitative results</p>
+  <h2>Which frames drive the prediction</h2>
+  <div class="prose">
+    <p>We visualise the frames selected for sparse attention through the Top-K selection module and the MAE reconstruction loss. The selected frames consistently correspond to semantically rich content: the model prioritises frames that contain discriminative features and disregards redundant or noisy frames that do not contribute to the task. This selective process reduces the computational cost of self-attention, enabling faster processing of long medical videos. The ability to identify the specific frames that influence the final classification is also useful to radiologists, who can focus on a reduced set of diagnostically relevant frames.</p>
+  </div>
+  <div class="figs-2">
+    <figure class="figure">
+      <img class="plate zoom" src="../assets/img/mvcmil/grid.jpg" alt="Grid of gallbladder ultrasound frames with selected frames outlined in red and green" loading="lazy">
+      <figcaption>Gallbladder ultrasound video (GBUSV).</figcaption>
+    </figure>
+    <figure class="figure">
+      <img class="plate zoom" src="../assets/img/mvcmil/covid-grid.jpg" alt="Grid of lung CT slices with selected slices outlined in red and green" loading="lazy">
+      <figcaption>Lung CT volume (COVID-CT-MD).</figcaption>
+    </figure>
+  </div>
+  <p class="caption">Frames selected using the proposed reconstruction loss (red boundary) and the Top-K selection module (green boundary). Only the information-rich frames, with a clearly visible gallbladder or lungs, are selected; frames with low or similar information are skipped.</p>
+</section>
+
+<section class="section" id="ablations">
+  <p class="kicker">Ablation study</p>
+  <h2>Number of frames in sparse attention and encoder depth</h2>
+  <div class="prose">
+    <p><strong>Number of frames in sparse attention (\(\lambda\)).</strong> We vary the total number of frames used during sparse attention from 50 to 300 and find that performance increases with higher values of \(\lambda\).</p>
+    <p><strong>Encoder depth.</strong> The transformer encoder in the attention module contains a single self-attention layer. With between 1 and 8 layers, a depth of 1 gives the best performance. There is a slight drop at a depth of 2, after which performance saturates.</p>
+  </div>
+  <div class="figs-2">
+    <figure class="figure">
+      <img class="plate padded zoom" src="../assets/img/mvcmil/fig4-frames.png" alt="Accuracy and AUC against the number of frames chosen by the selection module" loading="lazy">
+      <figcaption>Effect of the number of frames \(k=k_{\text{top}}+k_{\text{recon}}\) chosen through the selection module on accuracy and AUC.</figcaption>
+    </figure>
+    <figure class="figure">
+      <img class="plate padded zoom" src="../assets/img/mvcmil/fig5-depth.png" alt="Accuracy and AUC against encoder depth" loading="lazy">
+      <figcaption>Effect of encoder depth on accuracy and AUC.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section alt" id="conclusion">
+  <p class="kicker">Conclusion</p>
+  <h2>A 2-D network per frame, followed by attention pooling</h2>
+  <div class="prose">
+    <p>Video-based classification in medical imaging addresses a key limitation of image-based approaches, where biopsy-based labels are often available only for the patient and the entire video, making frame-level annotations potentially biased. However, mimicking the formulation used for natural videos misses a critical distinction: in medical videos, optical flow is often weak or clinically irrelevant. As a result, the 3-D neural network architectures commonly employed are both computationally intensive and data-hungry.</p>
+    <p>We present a multiple instance learning formulation for medical video classification that employs a 2-D neural network for individual frames, followed by attention pooling for aggregation. Experimental results across three distinct tasks demonstrate that the approach is both computationally efficient, requiring fewer parameters, and highly effective.</p>
+  </div>
+</section>
+
+<footer class="paper-foot">
+  <p>This manuscript is under review. Paper and code links will be added once it is public.</p>
+  <p><a href="../index.html#research">← Home</a></p>
+</footer>
+
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/project.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+</body>
+</html>

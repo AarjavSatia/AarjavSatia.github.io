@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomically Decomposed Computed Tomography Projections as Scalable Supervision for Bone Suppression in Chest Radiographs</title>
+<meta name="description" content="Chest CT volumes are decomposed into bone, lung and non-lung soft tissue and projected into aligned synthetic radiographs that supervise bone suppression, with an unpaired translation extension toward real radiograph appearance.">
+<script>(function(){var t;try{t=localStorage.getItem('theme')}catch(e){}if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t})()</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121212'/%3E%3Ctext x='32' y='42' font-family='system-ui,sans-serif' font-size='28' font-weight='700' text-anchor='middle' fill='%233ddc84'%3EAS%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Noto+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<link rel="stylesheet" href="../assets/css/project.css">
+</head>
+<body>
+
+<nav id="toc" aria-label="Sections">
+  <a href="#abstract">Abstract</a>
+  <a href="#introduction">Introduction</a>
+  <a href="#stage1">Stage 1</a>
+  <a href="#stage2">Stage 2</a>
+  <a href="#stage3">Stage 3</a>
+  <a href="#detection">Detection</a>
+  <a href="#conspicuity">Conspicuity</a>
+  <a href="#realism">Realism</a>
+  <a href="#ablations">Ablations</a>
+  <a href="#discussion">Discussion</a>
+  <a href="#bibtex">BibTeX</a>
+</nav>
+
+<div class="topbar">
+  <a class="home-link" href="../index.html#research">← Home</a>
+  <button class="theme-toggle" data-theme-toggle aria-label="Switch between dark and light theme" title="Switch theme">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+</div>
+
+<header class="paper-head">
+  <h1>Anatomically Decomposed Computed Tomography Projections as Scalable Supervision for Bone Suppression in Chest Radiographs</h1>
+  <p class="authors">
+    <span>Mrunmay Angaitkar<sup>*</sup></span>
+    <span>Piyush Kumar<sup>*</sup></span>
+    <span><a href="../index.html">Aarjav Satia</a><sup>†</sup></span>
+    <span>Pranav Rao<sup>†</sup></span>
+    <span>Ashish Mittal</span>
+    <span>Manoj Tadepalli</span>
+    <span>Preetham Putha</span>
+  </p>
+  <p class="affil"><span>Qure.ai, Mumbai, India</span></p>
+  <p class="venue">arXiv preprint, 2026</p>
+  <p class="footnote">*Equal contribution, shared first authorship &nbsp;·&nbsp; †Equal contribution, shared second authorship</p>
+  <div class="buttons">
+    <a class="button" href="https://arxiv.org/abs/2609.24937" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 4l12 16M18 4L6 20"/></svg>arXiv</a>
+    <a class="button" href="https://arxiv.org/pdf/2609.24937" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Paper</a>
+    <a class="button" href="https://huggingface.co/qureaiorg/bone-suppression" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>Models</a>
+    <a class="button" href="https://huggingface.co/datasets/qureaiorg/ct2xr-projections" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></svg>Dataset</a>
+  </div>
+</header>
+
+<section class="section tight" id="overview">
+  <figure class="figure">
+    <img class="plate padded zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_1.jpg" alt="Overview of the two-stage framework and its translation extension">
+    <figcaption>Framework for anatomical supervision and its translation extension. <b>Stage 1:</b> anatomy decomposition and per-tissue polychromatic projection yield pixel-registered per-structure projections that sum to the full radiograph. <b>Stage 2:</b> bone- and lung-component suppression models trained on Stage 1 DRRs; applied to real radiographs, the suppression models decompose them into components. <b>Stage 3:</b> component-wise unpaired translation, whose target domain is the real components produced by Stage 2.</figcaption>
+  </figure>
+</section>
+
+<section class="section" id="abstract">
+  <h2 class="big">Abstract</h2>
+  <div class="prose abstract">
+    <p>Bone suppression in chest radiographs can improve the visibility of abnormalities obscured by bone, but paired supervision is scarce. We decompose chest computed tomography (CT) volumes into bone, lung and non-lung soft-tissue components and generate aligned digitally reconstructed radiographs. Their weighted sum yields synthetic training pairs on which we train bone- and lung-component suppression models that transfer to real radiographs. Across TBX11K, Node21 and VinDr-CXR with RetinaNet and Faster R-CNN, detectors trained on our suppressed images achieve the highest sensitivity and mean average precision among evaluated suppression methods in all six settings, and combining suppressed with original images improves sensitivity over original-only training in all six. Only our method increases nodule contrast-to-noise ratio (Node21, VinDr-CXR) while retaining clear-lung detail. An unpaired translation extension reduces Fréchet inception distance against real radiographs by over 40% versus the best open-source projection engine, and improves anatomical-structure detection and lung-field agreement with the source CT. Models and inference code: <a href="https://huggingface.co/qureaiorg/bone-suppression" target="_blank" rel="noopener">huggingface.co/qureaiorg/bone-suppression</a>; translated projections: <a href="https://huggingface.co/datasets/qureaiorg/ct2xr-projections" target="_blank" rel="noopener">huggingface.co/datasets/qureaiorg/ct2xr-projections</a>.</p>
+  </div>
+</section>
+
+<section class="section alt" id="introduction">
+  <p class="kicker">Introduction</p>
+  <h2>Paired supervision for bone suppression is scarce</h2>
+  <div class="prose">
+    <p>Ribs and clavicles can obscure pulmonary abnormalities on chest radiographs (CXRs). Bone suppression may improve visibility for readers and computer-aided detection, provided it retains the underlying findings. Paired supervision is scarce: dual-energy subtraction (DES) requires dedicated acquisition and introduces motion, noise and cross-contamination artefacts, and adversarial and diffusion methods learn from these pairs.</p>
+    <p>Alternatively, forward projection simulates X-ray paths through a three-dimensional chest CT volume to form a two-dimensional synthetic radiograph, termed a digitally reconstructed radiograph (DRR). Projecting separated bone and soft tissue through the same geometry yields aligned training pairs. Standard engines such as DeepDRR, DiffDRR, Plastimatch and TIGRE address projection rather than complete suppression-pair construction, and engines that accept tissue labels still require anatomical decomposition.</p>
+    <p>Separating bone in CT volumes by naive thresholding can retain isolated noisy voxels and mislabel dense non-osseous tissue as bone. When projected, these segmentation errors can produce spurious structures resembling lung opacities, nodules or calcifications in the bone targets, corrupting the training signal. Bone removal also leaves voids in the remaining soft-tissue volume, producing rib-shaped imprints in its projection. A single conversion from CT Hounsfield units (HU) to X-ray attenuation also limits contrast diversity, because attenuation depends on photon energy and tissue composition.</p>
+    <p>Our framework combines iterative bone segmentation, removal of small disconnected regions from the bone mask, filling of the spaces left by bone removal (void inpainting) and lung segmentation to anatomically decompose a CT volume into bone, lung and non-lung soft-tissue components. Stage 1 renders each tissue using attenuation over an X-ray energy spectrum. Stage 2 trains two feed-forward models on the resulting pairs: one for bone and one for the lung component. Stage 3 learns from synthetic and real component images, without matched pairs, to change the appearance of bone and non-lung soft tissue while constraining anatomical changes.</p>
+  </div>
+</section>
+
+<section class="section" id="stage1">
+  <p class="kicker">Stage 1</p>
+  <h2>Anatomical decomposition and per-tissue projection</h2>
+  <div class="prose">
+    <p><strong>Bone segmentation and decomposition.</strong> Iterative threshold relaxation over \(\tau=(200,150,100)\) HU recovers lower-density bone margins, while neighbourhood support and connected-component pruning reject isolated dense non-osseous structures. The first pass is unfiltered; later passes keep a voxel only if at least 5% of its \(15^3\) neighbourhood was accepted in the preceding mask, and high-specificity reference voxels above 300 HU are retained unconditionally. Connected components smaller than 1% of the largest are pruned and returned to soft tissue. A pretrained lung segmenter then separates lung (vessels, parenchyma and intrapulmonary findings) from non-lung soft tissue.</p>
+    <p><strong>Density conversion and bone-void inpainting.</strong> After removing the CT bed and clipping HU values to \([-1000, 2000]\), each voxel value \(H(v)\) is mapped to a density surrogate</p>
+    <div class="eq">\[\rho_c(v)=f\big(H(v)\big),\qquad f(h)=\frac{3}{1+\exp\!\big(-(h-50)/200\big)}\ \ \mathrm{g/cm^3}.\tag{1}\]</div>
+    <p>Bone voids in the non-lung soft-tissue density are filled by iterative three-dimensional diffusion: the voids are seeded at zero and repeatedly replaced by a \(3\times3\times3\) mean of their neighbours while known voxels are restored, until convergence. Diffusing density directly avoids passing averaged HU through the nonlinear transfer function, which can leave intensity steps at bone boundaries.</p>
+    <p><strong>Per-tissue polychromatic rendering.</strong> Bone, lung and non-lung soft tissue are rendered separately. A Siddon–Jacobs ray integrator sums density times path length through the voxels intersected by each ray, with the same source-detector geometry and a \(512\times512\) detector grid for every component, which keeps the component projections spatially aligned. The area density at detector pixel \((x,y)\) is</p>
+    <div class="eq">\[t_c(x,y)=\int_{\mathrm{ray}(x,y)}\rho_c\,ds\quad(\mathrm{g/cm^2}).\tag{2}\]</div>
+    <p>Each component receives an elemental composition from the ICRU Report 44 reference tissues; elemental cross-sections from NIST XCOM are combined by mass fraction to obtain the mass attenuation coefficient \(\mu_c(E)\), and SpekPy provides the incident photon fluence \(\Phi(E)\) for the selected tube potential. With an energy-integrating detector, summing over energies, dividing by the flat field and taking the negative logarithm gives</p>
+    <div class="eq">\[L_c(x,y)=-\log\frac{\sum_E\Phi(E)\,E\,\exp\!\big[-\mu_c(E)\,s_c(V)\,t_c(x,y)\big]}{\sum_E\Phi(E)\,E},\tag{3}\]</div>
+    <p>where \(s_c(V)\) is an empirical component scale at tube potential \(V\). Low-frequency scatter, Poisson photon noise and detector blur are applied to transmission before the logarithm, and the log image is min–max scaled to give the rendered component \(R_c\).</p>
+    <p><strong>Additive compositing.</strong> Each rendered component contributes \(P_c=w_cR_c\) for \(c\in\{\mathrm{BN},\mathrm{NL},\mathrm{LN}\}\), with fixed weights chosen once to obtain radiograph-like contrast. The base DRR and its bone-suppressed counterpart are</p>
+    <div class="eq">\[P_{\text{full}}=P_{\mathrm{BN}}+P_{\mathrm{NL}}+P_{\mathrm{LN}},\qquad P_{\mathrm{ST}}=P_{\mathrm{NL}}+P_{\mathrm{LN}}.\tag{4}\]</div>
+    <p>Registered, additive targets support prediction of one component and subtraction to recover its complement.</p>
+  </div>
+
+  <figure class="figure">
+    <img class="plate zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_2.jpg" alt="Component projections, base DRR, translated components and translated DRR for four CT volumes" loading="lazy">
+    <figcaption>From CT to synthetic and translated radiograph, stage by stage (one CT per row). Left to right: the three component projections (lung/vascular \(P_{\mathrm{LN}}\), bone \(P_{\mathrm{BN}}\), non-lung soft tissue \(P_{\mathrm{NL}}\)); the base DRR; the translated bone and soft-tissue components; and the recombined translated radiograph. The lung component is left untouched by translation.</figcaption>
+  </figure>
+</section>
+
+<section class="section alt" id="stage2">
+  <p class="kicker">Stage 2</p>
+  <h2>Component prediction and subtraction</h2>
+  <div class="prose">
+    <p>The bone suppressor predicts \(\hat P_{\mathrm{BN}}\) from \(P_{\text{full}}\); subtraction gives \(\hat P_{\mathrm{ST}}=P_{\text{full}}-\hat P_{\mathrm{BN}}\). Bone's regular appearance motivates predicting this component, and subtraction confines the image modification to the predicted residual. A second model predicts the entire lung component from soft tissue, giving \(\hat P_{\mathrm{NL}}=P_{\mathrm{ST}}-\hat P_{\mathrm{LN}}\).</p>
+    <p>Both models use an ImageNet-pretrained SwinV2-Base encoder, a UNet++ decoder, one \(1024^2\) input channel, and a prediction head comprising bilinear upsampling, a convolutional block attention module (CBAM) and a \(1\times1\) convolution. The objective is</p>
+    <div class="eq">\[\mathcal{L}=0.5\,\mathrm{L1}+0.5\,\mathrm{MSE}+0.5\,(1-\mathrm{SSIM})+w_M\big(\mathrm{L1}_M+\mathrm{MSE}_M\big),\tag{5}\]</div>
+    <p>where \(\mathrm{L1}_M\) and \(\mathrm{MSE}_M\) are restricted to a lung-structure mask with weight \(w_M=2.5\), emphasising the retention of vessels and intrapulmonary findings during bone suppression. The lung-component suppressor uses the same objective with \(w_M=0\).</p>
+    <p><strong>Pair assembly and augmentation.</strong> Each training pair is assembled from the component projections at load time. The lung and non-lung soft-tissue weights are sampled per image and the target is recomputed from the same weights, so the additive identity holds exactly. With probability 0.5 the full and soft-tissue pair is histogram-matched to a randomly drawn CheXpert radiograph; otherwise a serial contrast stack is applied. Rotations and random resized crops are replayed identically on all images of the pair. Real CXRs enter suppression training only through histogram matching; all training targets are synthetic.</p>
+    <p><strong>Decomposing real radiographs.</strong> Applied in sequence, the two models decompose a real radiograph: the first predicts bone and subtraction leaves soft tissue; the second predicts the lung component and a second subtraction leaves non-lung soft tissue. The three components sum to the original image by construction. These model-derived components supply the translation targets for Stage 3.</p>
+  </div>
+
+  <figure class="figure">
+    <img class="plate zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_7.jpg" alt="Real radiographs decomposed into bone, soft tissue, lung component and lung-suppressed soft tissue" loading="lazy">
+    <figcaption>Real radiographs decomposed into their components by the bone- and lung-component suppression models applied in sequence (one real dataset per row). Left to right: input CXR; predicted bone image; soft tissue by subtraction; predicted lung-component image; lung-component-suppressed soft tissue by a second subtraction.</figcaption>
+  </figure>
+</section>
+
+<section class="section" id="stage3">
+  <p class="kicker">Stage 3</p>
+  <h2>Unpaired component-wise translation</h2>
+  <div class="prose">
+    <p>Separate generators translate synthetic bone and non-lung soft tissue to their model-derived real counterparts, produced by sequential Stage 2 suppression. Restricting translation to these two components narrows each appearance distribution and leaves the fragile synthetic lung markings unchanged.</p>
+    <p>We adapt SANTA, an unpaired image-translation framework with a shared-decoder shortest-path formulation: \(G(z,d)\) traces a path from source (\(d=0\)) to target (\(d=1\)), with a decoder-feature Jacobian penalty encouraging a short, content-preserving mapping and discouraging mode collapse. We replace SANTA's residual-network generator and plain LSGAN discriminator with a frozen pretrained MedVAE autoencoder, trainable low-rank adaptation (LoRA) modules, latent style and noise conditioning, and a vision-aided discriminator using features from MedCLIP.</p>
+    <p><strong>Generator.</strong> A pretrained two-dimensional MedVAE autoencoder with single-channel input and output, fourfold spatial downsampling and four latent channels, so a \(512\times512\) input yields a \(128\times128\times4\) latent. The backbone is frozen, with trainable LoRA adapters (rank 8, \(\alpha=8\), dropout 0.05) injected into the deeper encoder stages and the full decoder. The domain scalar \(d\) conditions the latent through a FiLM layer,</p>
+    <div class="eq">\[z_d=\big(1+s(d)\big)\,z+t(d),\]</div>
+    <p>with \((s,t)\) produced by a three-layer MLP; during training the latent is perturbed with Gaussian noise (\(\sigma=0.25\)).</p>
+    <p><strong>Discriminator.</strong> A frozen MedCLIP Swin-Tiny backbone feeds a trainable multi-level, spectrally normalised head over three feature levels. The GAN objective is least-squares with one-sided label smoothing, one discriminator step per generator step, and a 50-image history pool.</p>
+    <p><strong>Objective.</strong></p>
+    <div class="eq">\[\mathcal{L}_G=\mathcal{L}_{\text{gan}}+5\,\mathcal{L}_{\text{rec}}+5\,\mathcal{L}_{\text{idt}}+0.01\,\mathcal{L}_{\text{kl}}+0.01\,\mathcal{L}_{\text{path}}.\tag{6}\]</div>
+    <p>Reconstruction and identity use an \(\ell_1\) loss; the KL surrogate is an \(\ell_2\) penalty on the latent mean. The path term penalises squared feature differences at five decoder layers for the same latent decoded at \(d_c\pm\delta\), normalised by the scalar gap. Training is unpaired at \(512^2\): the source domain is the Stage 1 component projections and the target domain the corresponding real components produced by the Stage 2 suppressors on real frontal radiographs.</p>
+    <p><strong>Inference and recombination.</strong> The released setting decodes the soft-tissue stream at \(d=0.9\) and the bone stream at \(d=0.7\); bone tolerated less translation before rib-texture drift. The translated components are recombined with the untranslated lung image using fixed display weights to give the translated DRR.</p>
+  </div>
+
+  <figure class="figure small" data-group>
+    <div class="compare">
+      <div class="layer"><div class="crop" data-fig="f2" data-col="6" data-row="0"><img alt="Translated DRR"></div></div>
+      <div class="layer top"><div class="crop" data-fig="f2" data-col="3" data-row="0"><img alt="Base DRR"></div></div>
+      <div class="divider"></div><div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <span class="tag l">base DRR</span><span class="tag r">translated DRR</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Reveal base DRR versus translated DRR">
+    </div>
+    <div class="picker">
+      <span class="label">source CT</span>
+      <button data-row="0" aria-selected="true">1</button><button data-row="1">2</button><button data-row="2">3</button><button data-row="3">4</button>
+    </div>
+    <figcaption>Base DRR (left of the handle) against the translated DRR (right) for the four CTs of the figure above. Drag to compare.</figcaption>
+  </figure>
+</section>
+
+<section class="section alt" id="detection">
+  <p class="kicker">Results</p>
+  <h2>Bone suppression and lesion detection</h2>
+  <div class="prose">
+    <p>We evaluate suppression through lesion detection on three real-radiograph datasets: TBX11K (tuberculosis lesions), Node21 (pulmonary nodules) and VinDr-CXR (14 chest-finding classes), each with RetinaNet and Faster R-CNN and three training seeds on fixed partitions. For each architecture we train separate detectors on the original radiograph (<code>full</code>), the bone-suppressed image (<code>bs</code>), or both stacked as two channels (<code>full+bs</code>). The same bone suppressor is applied to all three datasets without adaptation. Detection is measured by mean sensitivity across seven false-positive rates (FROC CPM) and mAP@50. We compare with CXR-BS, GL-LCM, BS-LDM and DeBoneDiT.</p>
+    <p>Our bone-suppressed-only inputs achieve the highest mean CPM and mAP@50 among the evaluated suppression systems across all six dataset–detector settings. The benefit relative to original images depends on the dataset and input configuration. On TBX11K, our suppressed-only input increases CPM by 0.020 and 0.048 for RetinaNet and Faster R-CNN. On Node21, suppressed-only CPM changes by −0.017 / +0.001, while combined input gains 0.005 / 0.011. On VinDr-CXR, suppressed-only CPM changes by +0.008 / −0.014, while combined input gains 0.030 / 0.017. Our combined input improves mean CPM over original images in all six settings, and mean mAP@50 in five of six.</p>
+  </div>
+
+  <div class="table-block">
+    <div class="table-scroll">
+      <table class="results">
+        <thead>
+          <tr><th rowspan="2">Input</th><th rowspan="2">BS method</th><th colspan="2">RetinaNet</th><th colspan="2">Faster R-CNN</th></tr>
+          <tr><th>CPM ↑</th><th>mAP@50 ↑</th><th>CPM ↑</th><th>mAP@50 ↑</th></tr>
+        </thead>
+        <tbody>
+          <tr class="group"><td colspan="6">TBX11K</td></tr>
+          <tr><td>full</td><td>–</td><td>0.929 ± .004</td><td>0.752 ± .008</td><td>0.860 ± .011</td><td>0.697 ± .006</td></tr>
+          <tr class="ours sep"><td>bs</td><td>Ours</td><td>0.949 ± .003</td><td>0.778 ± .004</td><td>0.908 ± .007</td><td>0.697 ± .039</td></tr>
+          <tr><td></td><td>CXR-BS</td><td>0.912 ± .012</td><td>0.719 ± .007</td><td>0.896 ± .020</td><td>0.655 ± .009</td></tr>
+          <tr><td></td><td>GL-LCM</td><td>0.921 ± .020</td><td>0.674 ± .058</td><td>0.880 ± .026</td><td>0.652 ± .007</td></tr>
+          <tr><td></td><td>DeBoneDiT</td><td>0.916 ± .004</td><td>0.711 ± .035</td><td>0.882 ± .014</td><td>0.656 ± .022</td></tr>
+          <tr><td></td><td>BS-LDM</td><td>0.887 ± .005</td><td>0.640 ± .003</td><td>0.833 ± .061</td><td>0.596 ± .003</td></tr>
+          <tr class="ours sep"><td>full+bs</td><td>Ours</td><td>0.939 ± .007</td><td>0.759 ± .004</td><td>0.883 ± .017</td><td>0.721 ± .026</td></tr>
+          <tr><td></td><td>CXR-BS</td><td>0.931 ± .010</td><td>0.753 ± .022</td><td>0.874 ± .017</td><td>0.689 ± .013</td></tr>
+          <tr><td></td><td>GL-LCM</td><td>0.918 ± .002</td><td>0.748 ± .024</td><td>0.894 ± .029</td><td>0.687 ± .027</td></tr>
+          <tr><td></td><td>DeBoneDiT</td><td>0.911 ± .005</td><td>0.752 ± .008</td><td>0.879 ± .016</td><td>0.707 ± .010</td></tr>
+          <tr><td></td><td>BS-LDM</td><td>0.917 ± .012</td><td>0.716 ± .025</td><td>0.863 ± .044</td><td>0.688 ± .018</td></tr>
+          <tr class="group"><td colspan="6">Node21</td></tr>
+          <tr><td>full</td><td>–</td><td>0.818 ± .015</td><td>0.629 ± .012</td><td>0.821 ± .013</td><td>0.643 ± .008</td></tr>
+          <tr class="ours sep"><td>bs</td><td>Ours</td><td>0.801 ± .014</td><td>0.626 ± .007</td><td>0.822 ± .011</td><td>0.641 ± .030</td></tr>
+          <tr><td></td><td>CXR-BS</td><td>0.714 ± .013</td><td>0.491 ± .014</td><td>0.705 ± .012</td><td>0.545 ± .027</td></tr>
+          <tr><td></td><td>GL-LCM</td><td>0.593 ± .030</td><td>0.378 ± .010</td><td>0.625 ± .012</td><td>0.440 ± .010</td></tr>
+          <tr><td></td><td>DeBoneDiT</td><td>0.747 ± .021</td><td>0.557 ± .039</td><td>0.737 ± .020</td><td>0.579 ± .036</td></tr>
+          <tr><td></td><td>BS-LDM</td><td>0.499 ± .038</td><td>0.323 ± .007</td><td>0.553 ± .004</td><td>0.365 ± .027</td></tr>
+          <tr class="ours sep"><td>full+bs</td><td>Ours</td><td>0.823 ± .020</td><td>0.619 ± .019</td><td>0.832 ± .004</td><td>0.658 ± .026</td></tr>
+          <tr><td></td><td>CXR-BS</td><td>0.795 ± .026</td><td>0.606 ± .036</td><td>0.805 ± .004</td><td>0.647 ± .011</td></tr>
+          <tr><td></td><td>GL-LCM</td><td>0.789 ± .043</td><td>0.579 ± .045</td><td>0.807 ± .016</td><td>0.627 ± .015</td></tr>
+          <tr><td></td><td>DeBoneDiT</td><td>0.788 ± .019</td><td>0.611 ± .023</td><td>0.801 ± .015</td><td>0.621 ± .015</td></tr>
+          <tr><td></td><td>BS-LDM</td><td>0.805 ± .004</td><td>0.596 ± .012</td><td>0.789 ± .034</td><td>0.605 ± .028</td></tr>
+          <tr class="group"><td colspan="6">VinDr-CXR</td></tr>
+          <tr><td>full</td><td>–</td><td>0.349 ± .002</td><td>0.097 ± .001</td><td>0.414 ± .038</td><td>0.113 ± .008</td></tr>
+          <tr class="ours sep"><td>bs</td><td>Ours</td><td>0.357 ± .017</td><td>0.098 ± .004</td><td>0.400 ± .014</td><td>0.109 ± .003</td></tr>
+          <tr><td></td><td>CXR-BS</td><td>0.331 ± .029</td><td>0.092 ± .008</td><td>0.334 ± .011</td><td>0.101 ± .001</td></tr>
+          <tr><td></td><td>GL-LCM</td><td>0.320 ± .010</td><td>0.086 ± .002</td><td>0.371 ± .029</td><td>0.102 ± .009</td></tr>
+          <tr><td></td><td>DeBoneDiT</td><td>0.331 ± .020</td><td>0.093 ± .007</td><td>0.363 ± .018</td><td>0.107 ± .006</td></tr>
+          <tr><td></td><td>BS-LDM</td><td>0.300 ± .020</td><td>0.079 ± .005</td><td>0.398 ± .033</td><td>0.102 ± .001</td></tr>
+          <tr class="ours sep"><td>full+bs</td><td>Ours</td><td>0.379 ± .018</td><td>0.102 ± .004</td><td>0.431 ± .060</td><td>0.120 ± .016</td></tr>
+          <tr><td></td><td>CXR-BS</td><td>0.352 ± .023</td><td>0.094 ± .004</td><td>0.408 ± .019</td><td>0.113 ± .009</td></tr>
+          <tr><td></td><td>GL-LCM</td><td>0.362 ± .010</td><td>0.099 ± .003</td><td>0.403 ± .028</td><td>0.114 ± .004</td></tr>
+          <tr><td></td><td>DeBoneDiT</td><td>0.334 ± .021</td><td>0.088 ± .013</td><td>0.396 ± .054</td><td>0.112 ± .010</td></tr>
+          <tr><td></td><td>BS-LDM</td><td>0.339 ± .018</td><td>0.095 ± .003</td><td>0.391 ± .056</td><td>0.111 ± .010</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption"><b>Bone-suppression detection on TBX11K, Node21 and VinDr-CXR.</b> FROC CPM and mAP@50, mean ± sample SD over three seeds; higher is better. Each dataset has two detectors and three input configurations: original (full), suppressed-only (bs) and combined (full+bs). Rows for our method are shaded.</p>
+  </div>
+
+  <figure class="figure narrow">
+    <img class="plate padded zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_3.jpg" alt="FROC curves on TBX11K, Node21 and VinDr-CXR with RetinaNet and Faster R-CNN" loading="lazy">
+    <figcaption>Lesion detection across three datasets (rows) and two detectors (columns). FROC curves show three-seed mean sensitivity for original-image inputs, our suppressed-only and combined inputs, and the evaluated suppressed-only comparison methods.</figcaption>
+  </figure>
+
+  <figure class="figure small" data-group>
+    <div class="compare">
+      <div class="layer"><div class="crop" data-fig="f4" data-col="1" data-row="0" data-colbind><img alt="Bone-suppressed output"></div></div>
+      <div class="layer top"><div class="crop" data-fig="f4" data-col="0" data-row="0"><img alt="Input chest radiograph"></div></div>
+      <div class="divider"></div><div class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <span class="tag l">input CXR</span><span class="tag r" data-labelbind>ours</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Reveal input radiograph versus bone-suppressed output">
+    </div>
+    <div class="picker">
+      <span class="label">method</span>
+      <button data-col="1" data-label="ours" aria-selected="true">Ours</button><button data-col="2" data-label="CXR-BS">CXR-BS</button><button data-col="3" data-label="GL-LCM">GL-LCM</button><button data-col="4" data-label="DeBoneDiT">DeBoneDiT</button><button data-col="5" data-label="BS-LDM">BS-LDM</button><button data-col="6" data-label="BS-Diff">BS-Diff</button>
+    </div>
+    <div class="picker">
+      <span class="label">example</span>
+      <button data-row="0" aria-selected="true">1</button><button data-row="1">2</button><button data-row="2">3</button><button data-row="3">4</button>
+    </div>
+    <figcaption>Bone suppression on real radiographs, across all four evaluation sources and every method. Ours removes ribs and clavicles while the vascular tree, diaphragm and mediastinal borders stay in place; the diffusion baselines flatten the parenchyma and CXR-BS leaves clavicles and rib margins standing.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p><strong>Bone overlap.</strong> Lesions are classified as overlapped when at least 15% of their annotated bounding box intersects our predicted bone mask. Within Node21, recall gains favour overlapped nodules for both detectors and input configurations. On VinDr, combined input improves both groups. Between datasets, overlap is most prevalent on TBX11K (nearly half of lesions), which shows the clearest detection gain; over half of VinDr findings have no bone contact. This analysis is exploratory: none of the class-level correlations between overlap prevalence and detection change meets the nominal \(p&lt;0.05\) threshold.</p>
+  </div>
+</section>
+
+<section class="section" id="conspicuity">
+  <p class="kicker">Results</p>
+  <h2>Lesion conspicuity and detail retention</h2>
+  <div class="prose">
+    <p>To assess lesion conspicuity we measure contrast-to-noise ratio (CNR): the intensity difference between a lesion and its surrounding background, divided by background intensity variation. A positive suppressed-minus-original change (ΔCNR) indicates greater local contrast. The analysis includes lesions whose annotated box lies at least 25% inside the rib and clavicle region, selected identically for every method.</p>
+    <p>For Node21 nodules and VinDr nodule/mass, only ours has a 95% interval entirely above zero. CXR-BS intervals span zero; the three DES-trained diffusion methods' intervals lie below it. On JSRT, whose nodules are larger, higher-contrast and almost universally rib-overlapped, our interval includes zero while all baselines' intervals lie below it. All methods improve large TB lesions.</p>
+  </div>
+
+  <div class="table-block">
+    <div class="table-scroll">
+      <table class="results">
+        <thead><tr><th>Method</th><th>TBX11K (n = 309)</th><th>Node21 (n = 226)</th><th>VinDr nod./mass (n = 277)</th><th>JSRT (n = 149)</th></tr></thead>
+        <tbody>
+          <tr class="ours"><td>Ours</td><td>+0.047 [+0.038, +0.055]</td><td>+0.067 [+0.025, +0.109]</td><td>+0.049 [+0.022, +0.076]</td><td>+0.008 [−0.022, +0.039]</td></tr>
+          <tr><td>CXR-BS</td><td>+0.055 [+0.048, +0.062]</td><td>+0.005 [−0.022, +0.034]</td><td>−0.014 [−0.036, +0.007]</td><td>−0.050 [−0.083, −0.018]</td></tr>
+          <tr><td>GL-LCM</td><td>+0.042 [+0.035, +0.048]</td><td>−0.091 [−0.123, −0.061]</td><td>−0.055 [−0.079, −0.034]</td><td>−0.156 [−0.190, −0.124]</td></tr>
+          <tr><td>DeBoneDiT</td><td>+0.023 [+0.018, +0.028]</td><td>−0.030 [−0.045, −0.015]</td><td>−0.030 [−0.044, −0.017]</td><td>−0.129 [−0.159, −0.101]</td></tr>
+          <tr><td>BS-LDM</td><td>+0.044 [+0.038, +0.050]</td><td>−0.102 [−0.129, −0.076]</td><td>−0.047 [−0.068, −0.029]</td><td>−0.139 [−0.171, −0.109]</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption"><b>Lesion conspicuity change ΔCNR</b> (mean [95% percentile-bootstrap CI]) on TBX11K TB lesions, Node21 nodules, the VinDr nodule/mass class and JSRT nodules.</p>
+  </div>
+
+  <figure class="figure">
+    <img class="plate zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_5.jpg" alt="Crops of bone-overlapped nodules and clear-lung regions for the input and each suppression method" loading="lazy">
+    <figcaption>Lesion conspicuity (top two rows) and clear-lung detail retention (bottom two rows) for the input CXR, ours, CXR-BS, GL-LCM, DeBoneDiT and BS-LDM; the yellow box on the input marks the lesion. Ours removes the overlying rib while the nodule stays sharp against the parenchyma; the DES-trained diffusion methods flatten it into the background.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p><strong>Bone removal and detail retention.</strong> Removing bone by blurring the image could also erase useful lung detail. We measure bone removal as the fraction of rib-scale image variation removed within a bone mask, and detail retention as the output-to-input ratio of Laplacian variance in lung regions without bone. Diffusion systems remove more rib-band energy than ours (0.34–0.58 versus 0.25–0.35), but retain only 0.36–0.55 of Node21 clear-lung Laplacian variance; on VinDr and JSRT their retention exceeds unity with high variability. Our retention is 1.12, 1.19 and 1.05, closer to unity and less variable than the native-resolution diffusion methods across these datasets.</p>
+  </div>
+</section>
+
+<section class="section alt" id="realism">
+  <p class="kicker">Results</p>
+  <h2>Projection realism and anatomical fidelity</h2>
+  <div class="prose">
+    <p>We compare two synthetic outputs: the base DRR, assembled directly from the CT-derived component projections, and the translated DRR, assembled after translating bone and non-lung soft tissue toward real-CXR appearance while leaving lung unchanged. Chest CTs from the public CT-RATE dataset are rendered with our framework and four released DRR engines: DeepDRR, Plastimatch, nanoDRR (an optimised DiffDRR implementation) and TIGRE. Real radiographs from VinDr-CXR and CheXpert provide the reference image distributions, and FID and KID are computed in a CXR-pretrained feature space.</p>
+    <p>The base FID is within the baseline range against VinDr (14.8 versus 14.5–16.5) and lower against CheXpert (23.6 versus 27.9–29.7). Translation has the lowest FID and KID against both references: VinDr 8.2 / 13.9 versus the best baseline 14.5 / 29.6 (Plastimatch), and CheXpert 16.3 / 32.0 versus 27.9 / 60.4 (DeepDRR).</p>
+  </div>
+
+  <div class="table-block">
+    <div class="table-scroll">
+      <table class="results">
+        <thead><tr><th>Generator</th><th>VinDr FID ↓</th><th>VinDr KID ↓</th><th>CheXpert FID ↓</th><th>CheXpert KID ↓</th></tr></thead>
+        <tbody>
+          <tr><td>DeepDRR</td><td>14.996 ± 0.019</td><td>30.778 ± 0.053</td><td>27.871 ± 0.094</td><td>60.357 ± 0.114</td></tr>
+          <tr><td>Plastimatch</td><td>14.506 ± 0.016</td><td>29.567 ± 0.037</td><td>28.512 ± 0.151</td><td>61.543 ± 0.107</td></tr>
+          <tr><td>nanoDRR/DiffDRR</td><td>14.936 ± 0.026</td><td>30.846 ± 0.072</td><td>28.725 ± 0.110</td><td>62.644 ± 0.154</td></tr>
+          <tr><td>TIGRE</td><td>16.454 ± 0.013</td><td>34.794 ± 0.031</td><td>29.737 ± 0.204</td><td>65.090 ± 0.089</td></tr>
+          <tr class="sep"><td>Ours (base DRR)</td><td>14.796 ± 0.013</td><td>30.885 ± 0.037</td><td>23.633 ± 0.150</td><td>53.086 ± 0.110</td></tr>
+          <tr class="ours"><td>Ours (translated DRR)</td><td class="best">8.173 ± 0.008</td><td class="best">13.886 ± 0.015</td><td class="best">16.270 ± 0.111</td><td class="best">32.020 ± 0.100</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption"><b>Distributional realism to real CXR</b> in a CXR-pretrained feature space (lower is better), mean ± population SD over ten size-matched subsampling repetitions. KID is scaled by \(10^3\). All methods use the same pool of 22,124 CT-RATE volumes.</p>
+  </div>
+
+  <figure class="figure">
+    <img class="plate zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_8.jpg" alt="The same CTs rendered by DeepDRR, nanoDRR, TIGRE, Plastimatch, our base DRR and our translated DRR" loading="lazy">
+    <figcaption>Four source CTs (one per row), each rendered by the four open-source DRR engines (DeepDRR, nanoDRR/DiffDRR, TIGRE, Plastimatch) and by our pipeline (base DRR, translated). The line-integral projectors produce flat, low-contrast images; DeepDRR's poly-energetic model darkens the lungs but stays visibly synthetic.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p><strong>Texture and frequency content.</strong> Translation reduces the spectral distance to real radiographs to 2.27 (6.9× closer than the best baseline) and the lung-texture entropy distance to 0.31 (2.4× closer). Real VinDr lung-field sharpness remains far higher than any generator's, indicating a remaining difference in fine-scale image variation.</p>
+    <p><strong>Anatomical fidelity.</strong> Three complementary checks assess fidelity. A classifier trained on real CheXpert CXRs and held fixed predicts four findings from each synthetic image, scored against labels from the source CT. An independent CXR anatomy segmentation model measures how many of 14 anatomical structures are detected per image, and the distance between synthetic and real cardiothoracic-ratio (CTR) distributions. Finally, lung IoU compares the lung mask estimated from each synthetic image with the region projected from its source CT lung box.</p>
+  </div>
+
+  <div class="table-block">
+    <div class="table-scroll">
+      <table class="results">
+        <thead><tr><th>Generator</th><th>AUROC-4 ↑</th><th>Structures /14 ↑</th><th>CTR dist. ↓</th><th>Lung IoU ↑</th></tr></thead>
+        <tbody>
+          <tr><td>DeepDRR</td><td class="best">0.800</td><td>13.02 ± 2.33</td><td>0.067</td><td>0.408 ± 0.092</td></tr>
+          <tr><td>Plastimatch</td><td>0.775</td><td>12.58 ± 2.34</td><td>0.056</td><td>0.416 ± 0.093</td></tr>
+          <tr><td>nanoDRR/DiffDRR</td><td>0.772</td><td>12.51 ± 2.34</td><td>0.059</td><td>0.417 ± 0.093</td></tr>
+          <tr><td>TIGRE</td><td>0.782</td><td>12.75 ± 2.33</td><td>0.088</td><td>0.414 ± 0.093</td></tr>
+          <tr class="sep"><td>Ours (base DRR)</td><td>0.768</td><td>12.95 ± 2.18</td><td>0.078</td><td>0.449 ± 0.100</td></tr>
+          <tr class="ours"><td>Ours (translated DRR)</td><td>0.774</td><td class="best">13.42 ± 1.97</td><td class="best">0.025</td><td class="best">0.457 ± 0.102</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption"><b>Anatomical fidelity.</b> AUROC-4 averages the transfer-probe AUROCs for pleural effusion, atelectasis, cardiomegaly and consolidation. DeepDRR achieves the highest transfer-probe AUROC; translation improves structure detection, CTR distance and lung-field agreement with the source CT.</p>
+  </div>
+</section>
+
+<section class="section" id="ablations">
+  <p class="kicker">Ablation studies</p>
+  <h2>Bone-mask construction, void filling and suppressor backbone</h2>
+  <div class="prose">
+    <p><strong>Bone-mask construction.</strong> On a fixed subset of 5,000 CT-RATE volumes, refinement reduces the median number of connected components per CT from 318 (fixed threshold) to 201 (iterative), then 2 after pruning: a median 99.2% reduction with 99.31% of bone volume retained. Small isolated groups can project as spurious focal opacities in the bone target. The effect is largest in the noisiest thin-slice reconstructions, where counts fall from about 1.4 million to 5.</p>
+  </div>
+
+  <figure class="figure">
+    <img class="plate zoom" src="https://arxiv.org/html/2609.24937v3/figures/Figure_9.jpg" alt="Bone projections under a fixed threshold, the iterative ladder and connected-component pruning" loading="lazy">
+    <figcaption>Effect of bone-mask construction on the bone projection (one CT per row). Left to right: a single fixed threshold; with the iterative multi-threshold ladder; with 3D connected-component pruning (ours); the bone removed by pruning alone; and those islands marked in red on the projection. Without pruning they project as isolated opacities.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p><strong>Void filling.</strong> Removing bone voxels leaves gaps occupying a mean 2.9% of the soft-tissue volume. We compare six ways to fill these gaps before projection: air, −50 HU or water constants; nearest-value propagation; slice-wise Telea inpainting; and our iterative three-dimensional diffusion fill. Diffusion has the lowest bone-edge ratio among these fills; air and water leave rib-shaped imprints.</p>
+    <p><strong>Suppressor backbone.</strong> With identical targets, the single-pass SwinV2 and UNet++ suppressor outperforms a diffusion-transformer backbone (DiT-B/2) trained by flow matching on TBX11K by 0.042 CPM for RetinaNet and 0.016 for Faster R-CNN. On an NVIDIA L40S GPU, single-pass suppression takes 0.099 s per \(1024^2\) image; the flow-matching model is 6–110× slower with twice the parameters and half the resolution.</p>
+  </div>
+</section>
+
+<section class="section alt" id="discussion">
+  <p class="kicker">Discussion</p>
+  <h2>Scope and limitations</h2>
+  <div class="prose">
+    <p>Anatomically decomposed CT projections provide spatially aligned supervision for chest-radiograph suppression without paired real acquisitions. Models trained on these synthetic pairs transfer to real radiographs without dataset-specific adaptation, supporting bone suppression and sequential anatomical decomposition. Component-wise translation extends the framework to projections with improved radiograph-like appearance, while leaving the projected lung component unchanged.</p>
+    <p>Several constraints define the scope of these findings. Small overlap subgroups limit precision, and class-level correlations are exploratory and uncorrected for multiple testing. Detector results use three training seeds. Image-quality measures assess contrast, texture and global anatomical agreement rather than reader performance or complete lesion-level fidelity. Projection detail is constrained by source-CT resolution and the \(512^2\) rendering grid. The lung-component extractor is assessed through decomposition and translation, without an independent downstream evaluation, and component errors can propagate into the outputs. Lesion-level fidelity studies, prospective reader evaluations and diagnostic-model training with translated projections would extend the present evidence.</p>
+  </div>
+</section>
+
+<section class="section" id="bibtex">
+  <div class="bibtex">
+    <h2>BibTeX</h2>
+    <pre><code>@article{angaitkar2026anatomically,
+  title   = {Anatomically decomposed computed tomography projections as scalable supervision for bone suppression in chest radiographs},
+  author  = {Angaitkar, Mrunmay and Kumar, Piyush and Satia, Aarjav and Rao, Pranav and Mittal, Ashish and Tadepalli, Manoj and Putha, Preetham},
+  journal = {arXiv preprint arXiv:2609.24937},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2609.24937}
+}</code></pre>
+  </div>
+</section>
+
+<footer class="paper-foot">
+  <p>Figures and tables are from the paper. The sliders show panels of its Figures 2 and 4.</p>
+  <p><a href="../index.html#research">← Home</a></p>
+</footer>
+
+<script>
+// Panel coordinates inside the paper's figures (pixels in the original image).
+window.FIGS = {
+  f2: { src: "https://arxiv.org/html/2609.24937v3/figures/Figure_2.jpg", fw: 2000, xs: [27, 307, 587, 869, 1149, 1429, 1711], ys: [39, 313, 589, 865], w: 264, h: 264 },
+  f4: { src: "https://arxiv.org/html/2609.24937v3/figures/Figure_4.jpg", fw: 2000, xs: [44, 324, 604, 882, 1162, 1442, 1720], ys: [46, 332, 618, 904], w: 264, h: 264 },
+};
+</script>
+<script src="../assets/js/site.js"></script>
+<script src="../assets/js/project.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+</body>
+</html>
